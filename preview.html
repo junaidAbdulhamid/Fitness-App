@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FormAI — UI Preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #111;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+    gap: 48px;
+    flex-wrap: wrap;
+    padding: 40px;
+  }
+
+  .label {
+    color: #888;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-align: center;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  /* Phone frame */
+  .phone {
+    width: 375px;
+    height: 812px;
+    background: #0d0d0d;
+    border-radius: 52px;
+    border: 2px solid #2a2a2a;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 40px 120px rgba(0,0,0,0.8), inset 0 0 0 1px #333;
+  }
+
+  /* Simulated camera feed gradient */
+  .camera-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 80% at 50% 45%, #1a2a1f 0%, #0d0d0d 100%);
+  }
+
+  /* Corner brackets */
+  .brackets {
+    position: absolute;
+    inset: 60px 20px 20px;
+    pointer-events: none;
+  }
+  .bracket {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-color: rgba(255,255,255,0.22);
+    border-style: solid;
+  }
+  .bracket.tl { top: 0; left: 0; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
+  .bracket.tr { top: 0; right: 0; border-width: 2px 2px 0 0; border-radius: 0 4px 0 0; }
+  .bracket.bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; border-radius: 0 0 0 4px; }
+  .bracket.br { bottom: 0; right: 0; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
+
+  /* Top bar */
+  .top-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    padding: 56px 20px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.6) 0%, transparent 100%);
+    z-index: 10;
+  }
+  .exercise-pill {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 20px;
+    padding: 6px 14px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .exercise-pill .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #00FF87;
+  }
+  .exercise-pill.recording .dot {
+    background: #ff4c4c;
+    box-shadow: 0 0 6px #ff4c4c;
+  }
+  .rep-counter {
+    background: rgba(0,0,0,0.4);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px;
+    padding: 8px 16px;
+    text-align: center;
+  }
+  .rep-counter .rep-num {
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+    letter-spacing: -1px;
+  }
+  .rep-counter .rep-label {
+    font-size: 9px;
+    color: rgba(255,255,255,0.45);
+    letter-spacing: 1.2px;
+    font-weight: 600;
+  }
+
+  /* Skeleton SVG */
+  .skeleton-layer {
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Cue card */
+  .cue-card {
+    position: absolute;
+    top: 120px;
+    left: 16px;
+    right: 16px;
+    background: rgba(255, 75, 75, 0.15);
+    border: 1px solid rgba(255,75,75,0.4);
+    border-radius: 12px;
+    padding: 10px 14px;
+    backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+  }
+  .cue-card .cue-icon {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    background: rgba(255,75,75,0.25);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .cue-card .cue-text {
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+  .cue-card.warn {
+    background: rgba(255,184,0,0.15);
+    border-color: rgba(255,184,0,0.4);
+  }
+  .cue-card.warn .cue-icon { background: rgba(255,184,0,0.25); }
+
+  /* Middle HUD */
+  .middle-hud {
+    position: absolute;
+    bottom: 160px;
+    left: 16px; right: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 10;
+  }
+
+  /* Coach indicator */
+  .coach-indicator {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.4);
+    border: 1.5px solid rgba(255,255,255,0.15);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    position: relative;
+  }
+  .coach-indicator.active {
+    border-color: rgba(0,255,135,0.5);
+    box-shadow: 0 0 16px rgba(0,255,135,0.3);
+  }
+  .coach-indicator.active::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(0,255,135,0.25);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.15); opacity: 0.4; }
+  }
+
+  /* Live form card */
+  .form-card {
+    width: 90px;
+    background: rgba(20,20,20,0.75);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 10px;
+    text-align: center;
+    backdrop-filter: blur(20px);
+  }
+  .form-card .card-label {
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: rgba(255,255,255,0.4);
+    margin-bottom: 4px;
+  }
+  .form-card .card-score {
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -1.5px;
+    line-height: 1;
+    color: #00FF87;
+    margin-bottom: 6px;
+  }
+  .form-card .card-bars {
+    display: flex;
+    gap: 3px;
+    justify-content: center;
+  }
+  .form-card .bar {
+    width: 10px; height: 3px;
+    border-radius: 2px;
+  }
+  .form-card.pre-record .card-bars .bar { background: rgba(255,255,255,0.18); }
+  .form-card .bar.filled { background: #00FF87; }
+  .form-card .bar.empty { background: rgba(255,255,255,0.12); }
+  .form-card .bar.warn { background: #FFB800; }
+  .form-card .bar.error { background: #ff4c4c; }
+
+  /* Bottom controls */
+  .bottom-controls {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    padding: 0 20px 44px;
+    z-index: 10;
+  }
+  .control-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 10px;
+  }
+  .icon-btn {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    color: rgba(255,255,255,0.8);
+    cursor: pointer;
+  }
+  .main-btn {
+    flex: 1;
+    height: 56px;
+    border-radius: 28px;
+    background: #00FF87;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+    font-weight: 700;
+    color: #000;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+  }
+  .main-btn.stop {
+    background: rgba(255,75,75,0.2);
+    border: 1.5px solid rgba(255,75,75,0.5);
+    color: #ff4c4c;
+  }
+
+  /* Pose status bar */
+  .pose-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .pose-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #00FF87;
+    box-shadow: 0 0 6px #00FF87;
+  }
+  .pose-text {
+    font-size: 10px;
+    color: rgba(255,255,255,0.45);
+    letter-spacing: 0.5px;
+    font-weight: 500;
+  }
+
+  /* Angle labels on skeleton */
+  .angle-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    fill: rgba(255,255,255,0.85);
+  }
+  .angle-label.error { fill: #ff4c4c; }
+  .angle-label.warn  { fill: #FFB800; }
+</style>
+</head>
+<body>
+
+<!-- ─── STATE 1: PRE-RECORD ─── -->
+<div>
+  <div class="label">Before Recording</div>
+  <div class="phone">
+    <div class="camera-bg"></div>
+
+    <!-- Skeleton (green, no violations) -->
+    <svg class="skeleton-layer" viewBox="0 0 375 812" xmlns="http://www.w3.org/2000/svg">
+      <!-- BONES (green) -->
+      <g stroke="#00FF87" stroke-linecap="round" opacity="0.9">
+        <!-- Torso -->
+        <line x1="140" y1="240" x2="235" y2="240" stroke-width="2.5"/>
+        <line x1="140" y1="240" x2="130" y2="360" stroke-width="2.5"/>
+        <line x1="235" y1="240" x2="245" y2="360" stroke-width="2.5"/>
+        <line x1="130" y1="360" x2="245" y2="360" stroke-width="2.5"/>
+        <!-- Left arm -->
+        <line x1="140" y1="240" x2="100" y2="310" stroke-width="2.5"/>
+        <line x1="100" y1="310" x2="78" y2="380" stroke-width="2.5"/>
+        <!-- Right arm -->
+        <line x1="235" y1="240" x2="275" y2="310" stroke-width="2.5"/>
+        <line x1="275" y1="310" x2="296" y2="380" stroke-width="2.5"/>
+        <!-- Left leg -->
+        <line x1="130" y1="360" x2="120" y2="490" stroke-width="2.5"/>
+        <line x1="120" y1="490" x2="115" y2="610" stroke-width="2.5"/>
+        <line x1="115" y1="610" x2="108" y2="640" stroke-width="2.5"/>
+        <!-- Right leg -->
+        <line x1="245" y1="360" x2="255" y2="490" stroke-width="2.5"/>
+        <line x1="255" y1="490" x2="260" y2="610" stroke-width="2.5"/>
+        <line x1="260" y1="610" x2="267" y2="640" stroke-width="2.5"/>
+      </g>
+
+      <!-- JOINT HALOS -->
+      <g fill="none" stroke-width="1.5">
+        <circle cx="140" cy="240" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="235" cy="240" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="130" cy="360" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="245" cy="360" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="120" cy="490" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="255" cy="490" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="115" cy="610" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="260" cy="610" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="100" cy="310" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="275" cy="310" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="78"  cy="380" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="296" cy="380" r="9" stroke="rgba(0,255,135,0.25)"/>
+      </g>
+
+      <!-- JOINT DOTS (green) -->
+      <g fill="#00FF87">
+        <circle cx="140" cy="240" r="5"/>
+        <circle cx="235" cy="240" r="5"/>
+        <circle cx="130" cy="360" r="5"/>
+        <circle cx="245" cy="360" r="5"/>
+        <circle cx="120" cy="490" r="5"/>
+        <circle cx="255" cy="490" r="5"/>
+        <circle cx="115" cy="610" r="5"/>
+        <circle cx="260" cy="610" r="5"/>
+        <circle cx="100" cy="310" r="5"/>
+        <circle cx="275" cy="310" r="5"/>
+        <circle cx="78"  cy="380" r="5"/>
+        <circle cx="296" cy="380" r="5"/>
+      </g>
+
+      <!-- Angle labels (pre-record: white, no violation) -->
+      <text x="78" y="483" class="angle-label">168°</text>
+      <text x="259" y="483" class="angle-label">170°</text>
+      <text x="96" y="350" class="angle-label">174°</text>
+    </svg>
+
+    <!-- Corner brackets -->
+    <div class="brackets">
+      <div class="bracket tl"></div>
+      <div class="bracket tr"></div>
+      <div class="bracket bl"></div>
+      <div class="bracket br"></div>
+    </div>
+
+    <!-- Top bar -->
+    <div class="top-bar">
+      <div class="exercise-pill">
+        <span class="dot"></span>
+        Squat
+      </div>
+      <div class="rep-counter">
+        <div class="rep-num">0</div>
+        <div class="rep-label">REPS</div>
+      </div>
+    </div>
+
+    <!-- Middle HUD: no coach, form card minimal -->
+    <div class="middle-hud">
+      <div></div>
+      <div class="form-card pre-record">
+        <div class="card-label">LIVE FORM</div>
+        <div class="card-bars">
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+          <div class="bar"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom controls -->
+    <div class="bottom-controls">
+      <div class="control-row">
+        <div class="icon-btn">↺</div>
+        <div class="main-btn">START SET</div>
+        <div class="icon-btn">⚙</div>
+      </div>
+      <div class="pose-status">
+        <div class="pose-dot"></div>
+        <span class="pose-text">POSE LOCKED · 97%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── STATE 2: RECORDING + VIOLATION ─── -->
+<div>
+  <div class="label">Recording — Knees Caving</div>
+  <div class="phone">
+    <div class="camera-bg"></div>
+
+    <!-- Skeleton with violations: left knee/hip = orange, right = red -->
+    <svg class="skeleton-layer" viewBox="0 0 375 812" xmlns="http://www.w3.org/2000/svg">
+      <!-- BONES -->
+      <g stroke-linecap="round" opacity="0.9">
+        <!-- Torso (green) -->
+        <line x1="140" y1="240" x2="235" y2="240" stroke="#00FF87" stroke-width="2.5"/>
+        <line x1="140" y1="240" x2="130" y2="360" stroke="#00FF87" stroke-width="2.5"/>
+        <line x1="235" y1="240" x2="245" y2="360" stroke="#00FF87" stroke-width="2.5"/>
+        <line x1="130" y1="360" x2="245" y2="360" stroke="#00FF87" stroke-width="2.5"/>
+        <!-- Arms (green) -->
+        <line x1="140" y1="240" x2="100" y2="310" stroke="#00FF87" stroke-width="2.5"/>
+        <line x1="100" y1="310" x2="78"  y2="380" stroke="#00FF87" stroke-width="2.5"/>
+        <line x1="235" y1="240" x2="275" y2="310" stroke="#00FF87" stroke-width="2.5"/>
+        <line x1="275" y1="310" x2="296" y2="380" stroke="#00FF87" stroke-width="2.5"/>
+        <!-- Left hip-knee (orange violation) -->
+        <line x1="130" y1="360" x2="155" y2="490" stroke="#FFB800" stroke-width="3"/>
+        <line x1="155" y1="490" x2="115" y2="610" stroke="#FFB800" stroke-width="3"/>
+        <line x1="115" y1="610" x2="108" y2="640" stroke="#FFB800" stroke-width="3"/>
+        <!-- Right hip-knee (red violation) -->
+        <line x1="245" y1="360" x2="220" y2="490" stroke="#ff4c4c" stroke-width="3"/>
+        <line x1="220" y1="490" x2="260" y2="610" stroke="#ff4c4c" stroke-width="3"/>
+        <line x1="260" y1="610" x2="267" y2="640" stroke="#ff4c4c" stroke-width="3"/>
+      </g>
+
+      <!-- JOINT HALOS -->
+      <g fill="none" stroke-width="1.5">
+        <!-- Green joints -->
+        <circle cx="140" cy="240" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="235" cy="240" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="100" cy="310" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="275" cy="310" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="78"  cy="380" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="296" cy="380" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="115" cy="610" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="260" cy="610" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <!-- Orange joints (left violation) -->
+        <circle cx="130" cy="360" r="9" stroke="rgba(255,184,0,0.4)"/>
+        <circle cx="155" cy="490" r="9" stroke="rgba(255,184,0,0.4)"/>
+        <!-- Red joints (right violation) -->
+        <circle cx="245" cy="360" r="9" stroke="rgba(255,75,75,0.4)"/>
+        <circle cx="220" cy="490" r="9" stroke="rgba(255,75,75,0.4)"/>
+      </g>
+
+      <!-- JOINT DOTS -->
+      <g>
+        <circle cx="140" cy="240" r="5" fill="#00FF87"/>
+        <circle cx="235" cy="240" r="5" fill="#00FF87"/>
+        <circle cx="100" cy="310" r="5" fill="#00FF87"/>
+        <circle cx="275" cy="310" r="5" fill="#00FF87"/>
+        <circle cx="78"  cy="380" r="5" fill="#00FF87"/>
+        <circle cx="296" cy="380" r="5" fill="#00FF87"/>
+        <circle cx="115" cy="610" r="5" fill="#00FF87"/>
+        <circle cx="260" cy="610" r="5" fill="#00FF87"/>
+        <!-- Orange (left) -->
+        <circle cx="130" cy="360" r="5" fill="#FFB800"/>
+        <circle cx="155" cy="490" r="5" fill="#FFB800"/>
+        <!-- Red (right) -->
+        <circle cx="245" cy="360" r="5" fill="#ff4c4c"/>
+        <circle cx="220" cy="490" r="5" fill="#ff4c4c"/>
+      </g>
+
+      <!-- Angle labels with violation colors -->
+      <text x="80" y="483" class="angle-label warn">92°</text>
+      <text x="225" y="483" class="angle-label error">88°</text>
+      <text x="96" y="350" class="angle-label">106°</text>
+    </svg>
+
+    <!-- Corner brackets -->
+    <div class="brackets">
+      <div class="bracket tl"></div>
+      <div class="bracket tr"></div>
+      <div class="bracket bl"></div>
+      <div class="bracket br"></div>
+    </div>
+
+    <!-- Top bar (recording state) -->
+    <div class="top-bar">
+      <div class="exercise-pill recording">
+        <span class="dot"></span>
+        Squat
+      </div>
+      <div class="rep-counter">
+        <div class="rep-num">3</div>
+        <div class="rep-label">REPS</div>
+      </div>
+    </div>
+
+    <!-- Cue card -->
+    <div class="cue-card" style="top:118px;">
+      <div class="cue-icon">⚠️</div>
+      <div class="cue-text">Push knees out</div>
+    </div>
+
+    <!-- Middle HUD: coach + form card -->
+    <div class="middle-hud">
+      <div class="coach-indicator active">🎙</div>
+      <div class="form-card">
+        <div class="card-label">LIVE FORM</div>
+        <div class="card-score" style="color:#FFB800">74</div>
+        <div class="card-bars">
+          <div class="bar filled" style="background:#FFB800"></div>
+          <div class="bar filled" style="background:#FFB800"></div>
+          <div class="bar filled" style="background:#FFB800"></div>
+          <div class="bar filled" style="background:#FFB800"></div>
+          <div class="bar empty"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom controls -->
+    <div class="bottom-controls">
+      <div class="control-row">
+        <div class="icon-btn">↺</div>
+        <div class="main-btn stop">STOP SET</div>
+        <div class="icon-btn">⚙</div>
+      </div>
+      <div class="pose-status">
+        <div class="pose-dot"></div>
+        <span class="pose-text">POSE LOCKED · 97%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── STATE 3: RECORDING, GOOD FORM ─── -->
+<div>
+  <div class="label">Recording — Good Form</div>
+  <div class="phone">
+    <div class="camera-bg"></div>
+
+    <svg class="skeleton-layer" viewBox="0 0 375 812" xmlns="http://www.w3.org/2000/svg">
+      <g stroke="#00FF87" stroke-linecap="round" opacity="0.9">
+        <line x1="140" y1="240" x2="235" y2="240" stroke-width="2.5"/>
+        <line x1="140" y1="240" x2="130" y2="360" stroke-width="2.5"/>
+        <line x1="235" y1="240" x2="245" y2="360" stroke-width="2.5"/>
+        <line x1="130" y1="360" x2="245" y2="360" stroke-width="2.5"/>
+        <line x1="140" y1="240" x2="100" y2="310" stroke-width="2.5"/>
+        <line x1="100" y1="310" x2="78"  y2="380" stroke-width="2.5"/>
+        <line x1="235" y1="240" x2="275" y2="310" stroke-width="2.5"/>
+        <line x1="275" y1="310" x2="296" y2="380" stroke-width="2.5"/>
+        <line x1="130" y1="360" x2="120" y2="490" stroke-width="2.5"/>
+        <line x1="120" y1="490" x2="115" y2="610" stroke-width="2.5"/>
+        <line x1="115" y1="610" x2="108" y2="640" stroke-width="2.5"/>
+        <line x1="245" y1="360" x2="255" y2="490" stroke-width="2.5"/>
+        <line x1="255" y1="490" x2="260" y2="610" stroke-width="2.5"/>
+        <line x1="260" y1="610" x2="267" y2="640" stroke-width="2.5"/>
+      </g>
+      <g fill="none" stroke-width="1.5">
+        <circle cx="140" cy="240" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="235" cy="240" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="130" cy="360" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="245" cy="360" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="120" cy="490" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="255" cy="490" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="115" cy="610" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="260" cy="610" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="100" cy="310" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="275" cy="310" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="78"  cy="380" r="9" stroke="rgba(0,255,135,0.25)"/>
+        <circle cx="296" cy="380" r="9" stroke="rgba(0,255,135,0.25)"/>
+      </g>
+      <g fill="#00FF87">
+        <circle cx="140" cy="240" r="5"/>
+        <circle cx="235" cy="240" r="5"/>
+        <circle cx="130" cy="360" r="5"/>
+        <circle cx="245" cy="360" r="5"/>
+        <circle cx="120" cy="490" r="5"/>
+        <circle cx="255" cy="490" r="5"/>
+        <circle cx="115" cy="610" r="5"/>
+        <circle cx="260" cy="610" r="5"/>
+        <circle cx="100" cy="310" r="5"/>
+        <circle cx="275" cy="310" r="5"/>
+        <circle cx="78"  cy="380" r="5"/>
+        <circle cx="296" cy="380" r="5"/>
+      </g>
+      <text x="78" y="483" class="angle-label">96°</text>
+      <text x="259" y="483" class="angle-label">94°</text>
+      <text x="96" y="350" class="angle-label">100°</text>
+    </svg>
+
+    <div class="brackets">
+      <div class="bracket tl"></div>
+      <div class="bracket tr"></div>
+      <div class="bracket bl"></div>
+      <div class="bracket br"></div>
+    </div>
+
+    <div class="top-bar">
+      <div class="exercise-pill recording">
+        <span class="dot"></span>
+        Squat
+      </div>
+      <div class="rep-counter">
+        <div class="rep-num">5</div>
+        <div class="rep-label">REPS</div>
+      </div>
+    </div>
+
+    <div class="middle-hud">
+      <div class="coach-indicator">🎙</div>
+      <div class="form-card">
+        <div class="card-label">LIVE FORM</div>
+        <div class="card-score">94</div>
+        <div class="card-bars">
+          <div class="bar filled"></div>
+          <div class="bar filled"></div>
+          <div class="bar filled"></div>
+          <div class="bar filled"></div>
+          <div class="bar filled"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-controls">
+      <div class="control-row">
+        <div class="icon-btn">↺</div>
+        <div class="main-btn stop">STOP SET</div>
+        <div class="icon-btn">⚙</div>
+      </div>
+      <div class="pose-status">
+        <div class="pose-dot"></div>
+        <span class="pose-text">POSE LOCKED · 97%</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FormAI — Voice Demo (ElevenLabs)</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0d0d0d;
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 40px 20px;
+    gap: 28px;
+  }
+
+  h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .sub { font-size: 13px; color: rgba(255,255,255,0.4); margin-top: 4px; text-align: center; }
+
+  .key-row {
+    width: 100%; max-width: 480px;
+    display: flex; gap: 10px; align-items: center;
+  }
+  .key-row input {
+    flex: 1;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: #fff;
+    font-size: 13px;
+    outline: none;
+    font-family: monospace;
+    letter-spacing: 0.5px;
+  }
+  .key-row input::placeholder { color: rgba(255,255,255,0.25); }
+  .key-row input:focus { border-color: rgba(0,255,135,0.4); }
+  .key-label {
+    font-size: 11px; color: rgba(255,255,255,0.4);
+    white-space: nowrap; letter-spacing: 0.5px;
+  }
+
+  .timeline {
+    width: 100%; max-width: 480px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+
+  .event {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.06);
+    background: rgba(255,255,255,0.03);
+    opacity: 0.35;
+    transition: opacity 0.2s, border-color 0.2s, background 0.2s;
+  }
+  .event.active { opacity: 1; }
+  .event.done { opacity: 0.5; }
+
+  .event.layer1.active { border-color: rgba(255,184,0,0.4); background: rgba(255,184,0,0.06); }
+  .event.layer2.active { border-color: rgba(100,180,255,0.4); background: rgba(100,180,255,0.07); }
+  .event.session.active { border-color: rgba(0,255,135,0.35); background: rgba(0,255,135,0.05); }
+
+  .badge {
+    font-size: 9px; font-weight: 700; letter-spacing: 1px;
+    padding: 3px 7px; border-radius: 5px; flex-shrink: 0; margin-top: 2px;
+  }
+  .badge.l1 { background: rgba(255,184,0,0.18); color: #FFB800; }
+  .badge.l2 { background: rgba(100,180,255,0.18); color: #6ab4ff; }
+  .badge.rep { background: rgba(0,255,135,0.15); color: #00FF87; }
+
+  .event-body { flex: 1; }
+  .event-title { font-size: 14px; font-weight: 600; line-height: 1.4; }
+  .event-meta { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 3px; }
+
+  .sound-wave { display: none; align-items: center; gap: 3px; margin-left: auto; flex-shrink: 0; }
+  .event.active .sound-wave { display: flex; }
+  .sound-wave span {
+    display: block; width: 3px; border-radius: 2px; background: currentColor;
+    animation: wave 0.6s ease-in-out infinite;
+  }
+  .event.layer1.active .sound-wave { color: #FFB800; }
+  .event.layer2.active .sound-wave { color: #6ab4ff; }
+  .event.session.active .sound-wave { color: #00FF87; }
+  .sound-wave span:nth-child(1) { height: 8px; }
+  .sound-wave span:nth-child(2) { height: 14px; animation-delay: .1s; }
+  .sound-wave span:nth-child(3) { height: 10px; animation-delay: .2s; }
+  .sound-wave span:nth-child(4) { height: 16px; animation-delay: .05s; }
+  .sound-wave span:nth-child(5) { height: 8px; animation-delay: .15s; }
+  @keyframes wave {
+    0%,100% { transform: scaleY(.5); opacity: .6; }
+    50%      { transform: scaleY(1); opacity: 1; }
+  }
+
+  .status {
+    font-size: 12px; color: rgba(255,255,255,0.35);
+    min-height: 18px; text-align: center; letter-spacing: 0.3px;
+  }
+  .status.loading { color: #FFB800; }
+  .status.ok { color: #00FF87; }
+  .status.err { color: #ff4c4c; }
+
+  .controls { display: flex; gap: 12px; }
+  button {
+    padding: 14px 32px; border-radius: 28px; border: none;
+    font-size: 15px; font-weight: 700; cursor: pointer; letter-spacing: 0.3px;
+    transition: opacity .15s, transform .1s;
+  }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .35; cursor: default; }
+  #playBtn { background: #00FF87; color: #000; }
+  #stopBtn { background: rgba(255,75,75,.15); border: 1.5px solid rgba(255,75,75,.4); color: #ff4c4c; }
+
+  .legend { display: flex; gap: 20px; font-size: 11px; color: rgba(255,255,255,0.4); }
+  .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+</style>
+</head>
+<body>
+
+<div style="text-align:center">
+  <h1>FormAI — Voice Demo</h1>
+  <p class="sub">Daniel (ElevenLabs) · 5-rep squat set simulation</p>
+</div>
+
+<div class="key-row">
+  <span class="key-label">ELEVENLABS KEY</span>
+  <input id="apiKey" type="text" placeholder="Paste key here (starts with sk_...)" autocomplete="off" style="font-family:monospace;font-size:12px;" />
+  <button id="testKeyBtn" style="padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.07);color:#fff;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;">Test Key</button>
+</div>
+<div id="keyStatus" style="font-size:11px;color:rgba(255,255,255,0.35);text-align:center;min-height:16px;"></div>
+
+<div class="legend">
+  <span><span class="legend-dot" style="background:#FFB800"></span>Layer 1 — instant cue</span>
+  <span><span class="legend-dot" style="background:#6ab4ff"></span>Layer 2 — AI coaching</span>
+</div>
+
+<div class="timeline" id="timeline">
+
+  <div class="event session" data-text="Session started. Form AI is now tracking your movement." data-delay="0">
+    <span class="badge rep">SESSION</span>
+    <div class="event-body">
+      <div class="event-title">Session started</div>
+      <div class="event-meta">Pose locked · score 100</div>
+    </div>
+    <div class="sound-wave"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="event layer1" data-text="Go deeper." data-delay="2400">
+    <span class="badge l1">CUE</span>
+    <div class="event-body">
+      <div class="event-title">"Go deeper."</div>
+      <div class="event-meta">Descending · depth ratio 0.62</div>
+    </div>
+    <div class="sound-wave"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="event layer2" data-text="Hit that parallel mark — your hips need to drop another inch." data-delay="5000">
+    <span class="badge l2">AI COACH</span>
+    <div class="event-body">
+      <div class="event-title">"Hit that parallel mark — hips need to drop another inch."</div>
+      <div class="event-meta">Rep 1 complete · score 82</div>
+    </div>
+    <div class="sound-wave"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="event layer1" data-text="Push your knees out." data-delay="9500">
+    <span class="badge l1">CUE</span>
+    <div class="event-body">
+      <div class="event-title">"Push your knees out."</div>
+      <div class="event-meta">Bottom phase · knee valgus detected</div>
+    </div>
+    <div class="sound-wave"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="event layer2" data-text="Drive those knees wide — your left side is tracking in." data-delay="11500">
+    <span class="badge l2">AI COACH</span>
+    <div class="event-body">
+      <div class="event-title">"Drive those knees wide — your left side is tracking in."</div>
+      <div class="event-meta">Rep 2 complete · score 74 · tier drop</div>
+    </div>
+    <div class="sound-wave"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="event layer1" data-text="Keep your chest up." data-delay="16500">
+    <span class="badge l1">CUE</span>
+    <div class="event-body">
+      <div class="event-title">"Keep your chest up."</div>
+      <div class="event-meta">Ascending · trunk lean 38°</div>
+    </div>
+    <div class="sound-wave"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="event layer2" data-text="Brace your core harder — you're folding forward out of the hole." data-delay="18500">
+    <span class="badge l2">AI COACH</span>
+    <div class="event-body">
+      <div class="event-title">"Brace your core harder — you're folding forward out of the hole."</div>
+      <div class="event-meta">Rep 3 complete · score 68</div>
+    </div>
+    <div class="sound-wave"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="event layer2" data-text="Much cleaner rep — depth and chest position both improved." data-delay="24000">
+    <span class="badge l2">AI COACH</span>
+    <div class="event-body">
+      <div class="event-title">"Much cleaner rep — depth and chest position both improved."</div>
+      <div class="event-meta">Rep 4 complete · score 79 · recovering</div>
+    </div>
+    <div class="sound-wave"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="event layer2" data-text="That's your best rep yet — full depth, chest tall, knees tracking wide." data-delay="29500">
+    <span class="badge l2">AI COACH</span>
+    <div class="event-body">
+      <div class="event-title">"That's your best rep yet — full depth, chest tall, knees tracking wide."</div>
+      <div class="event-meta">Rep 5 complete · score 88 · Excellent</div>
+    </div>
+    <div class="sound-wave"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="event session" data-text="Set complete. Final form score: 88. Great work." data-delay="33500">
+    <span class="badge rep">SET END</span>
+    <div class="event-body">
+      <div class="event-title">Set complete</div>
+      <div class="event-meta">5 reps · final score 88</div>
+    </div>
+    <div class="sound-wave"><span></span><span></span><span></span><span></span><span></span></div>
+  </div>
+
+</div>
+
+<div class="status" id="status">Enter your ElevenLabs API key above, then hit Play</div>
+<div class="controls">
+  <button id="playBtn">▶ Play Demo</button>
+  <button id="stopBtn" disabled>■ Stop</button>
+</div>
+
+<script>
+  const VOICE_ID = 'onwK4e9ZLuTAKqWW03F9'; // Daniel
+  const MODEL_ID = 'eleven_turbo_v2';
+
+  const events = Array.from(document.querySelectorAll('.event'));
+  const playBtn = document.getElementById('playBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const statusEl = document.getElementById('status');
+  const apiKeyInput = document.getElementById('apiKey');
+  const keyStatusEl = document.getElementById('keyStatus');
+  const testKeyBtn = document.getElementById('testKeyBtn');
+
+  async function testKey() {
+    const key = apiKeyInput.value.trim();
+    if (!key) { keyStatusEl.textContent = '⚠ Paste your key first'; keyStatusEl.style.color = '#FFB800'; return; }
+    keyStatusEl.textContent = 'Testing…'; keyStatusEl.style.color = 'rgba(255,255,255,0.4)';
+    try {
+      const res = await fetch('https://api.elevenlabs.io/v1/user', { headers: { 'xi-api-key': key } });
+      if (res.ok) {
+        const data = await res.json();
+        const chars = data.subscription?.character_count ?? '?';
+        const limit = data.subscription?.character_limit ?? '?';
+        keyStatusEl.textContent = `✓ Key valid — ${chars}/${limit} chars used this month`;
+        keyStatusEl.style.color = '#00FF87';
+      } else {
+        const body = await res.text();
+        keyStatusEl.textContent = `✗ ${res.status} ${res.statusText} — ${body.slice(0, 120)}`;
+        keyStatusEl.style.color = '#ff4c4c';
+      }
+    } catch (e) {
+      keyStatusEl.textContent = `✗ Network error: ${e.message}`;
+      keyStatusEl.style.color = '#ff4c4c';
+    }
+  }
+
+  testKeyBtn.addEventListener('click', testKey);
+  apiKeyInput.addEventListener('paste', () => setTimeout(testKey, 100));
+
+  let timers = [];
+  let playing = false;
+  let currentAudio = null;
+
+  function setStatus(msg, type = '') {
+    statusEl.textContent = msg;
+    statusEl.className = 'status ' + type;
+  }
+
+  function reset() {
+    timers.forEach(clearTimeout); timers = [];
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    events.forEach(e => e.classList.remove('active', 'done'));
+    playing = false;
+    playBtn.disabled = false;
+    stopBtn.disabled = true;
+    setStatus('');
+  }
+
+  async function fetchAndPlayElevenLabs(text, apiKey) {
+    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE_ID}`, {
+      method: 'POST',
+      headers: {
+        'xi-api-key': apiKey.trim(),
+        'Content-Type': 'application/json',
+        'Accept': 'audio/mpeg',
+      },
+      body: JSON.stringify({
+        text,
+        model_id: MODEL_ID,
+        voice_settings: { stability: 0.45, similarity_boost: 0.75, style: 0.3, use_speaker_boost: true },
+      }),
+    });
+
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      if (res.status === 401) throw new Error(`401 — invalid key. Use "Test Key" to verify.`);
+      if (res.status === 422) throw new Error(`422 — voice ID not found on your plan.`);
+      throw new Error(`ElevenLabs ${res.status}: ${detail.slice(0, 80)}`);
+    }
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    return new Promise((resolve, reject) => {
+      const audio = new Audio(url);
+      currentAudio = audio;
+      audio.onended = () => { URL.revokeObjectURL(url); resolve(); };
+      audio.onerror = reject;
+      audio.play().catch(reject);
+    });
+  }
+
+  function fallbackSpeak(text) {
+    return new Promise((resolve) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.rate = 0.88;
+      const voices = speechSynthesis.getVoices();
+      const v = voices.find(v => v.lang.startsWith('en') && v.name.includes('Google'))
+             || voices.find(v => v.lang.startsWith('en'));
+      if (v) u.voice = v;
+      u.onend = resolve; u.onerror = resolve;
+      speechSynthesis.speak(u);
+    });
+  }
+
+  async function playEvent(el, index, apiKey) {
+    if (index > 0) events[index - 1].classList.replace('active', 'done');
+    el.classList.add('active');
+
+    const text = el.dataset.text;
+    try {
+      if (apiKey) {
+        setStatus(`Speaking with Daniel (ElevenLabs)…`, 'loading');
+        await fetchAndPlayElevenLabs(text, apiKey);
+        setStatus('', 'ok');
+      } else {
+        setStatus('No key — using browser TTS', '');
+        await fallbackSpeak(text);
+      }
+    } catch (err) {
+      setStatus(`Fallback: ${err.message}`, 'err');
+      await fallbackSpeak(text);
+    }
+  }
+
+  async function play() {
+    if (playing) return;
+    const apiKey = apiKeyInput.value.trim();
+    if (!apiKey) {
+      setStatus('⚠ No key entered — using browser TTS as fallback', '');
+    }
+
+    playing = true;
+    playBtn.disabled = true;
+    stopBtn.disabled = false;
+
+    for (let i = 0; i < events.length; i++) {
+      if (!playing) break;
+      const delay = parseInt(events[i].dataset.delay, 10);
+      const prev = i > 0 ? parseInt(events[i - 1].dataset.delay, 10) : 0;
+      const gap = delay - prev;
+
+      await new Promise(r => { const t = setTimeout(r, gap); timers.push(t); });
+      if (!playing) break;
+      await playEvent(events[i], i, apiKey);
+    }
+
+    if (playing) {
+      if (events.length > 0) events[events.length - 1].classList.replace('active', 'done');
+      setStatus('Demo complete', 'ok');
+      playing = false;
+      playBtn.disabled = false;
+      stopBtn.disabled = true;
+    }
+  }
+
+  playBtn.addEventListener('click', play);
+  stopBtn.addEventListener('click', reset);
+  speechSynthesis.addEventListener('voiceschanged', () => speechSynthesis.getVoices());
+</script>
+</body>
+</html>
