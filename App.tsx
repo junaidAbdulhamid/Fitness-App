@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { LiveSessionScreen } from './src/features/session/LiveSessionScreen';
@@ -10,18 +10,18 @@ export default function App() {
   const [setNumber, setSetNumber] = useState(1);
   const [weightLbs] = useState<number | null>(null);
 
-  const handleSetComplete = (summary: PostSetSummary) => {
+  const handleSetComplete = useCallback((summary: PostSetSummary) => {
     setPostSetSummary(summary);
-  };
+  }, []);
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     setPostSetSummary(null);
-  };
+  }, []);
 
-  const handleNextSet = () => {
+  const handleNextSet = useCallback(() => {
     setSetNumber((n) => n + 1);
     setPostSetSummary(null);
-  };
+  }, []);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

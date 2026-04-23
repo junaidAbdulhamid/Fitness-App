@@ -1,5 +1,5 @@
 import { FormViolation } from '../form-analysis/types';
-import { ViolationBreakdown } from './types';
+import { RepTiming, ViolationBreakdown } from './types';
 
 const VIOLATION_PENALTIES: Record<string, number> = {
   kneesCaving: 15,
@@ -68,12 +68,15 @@ export function scoreHeadline(score: number): string {
   return 'Reset and rebuild.';
 }
 
-export function formatTempo(timings: ReadonlyArray<{ eccentricMs: number; pauseMs: number; concentricMs: number }>): string {
+export function formatTempo(timings: ReadonlyArray<RepTiming>): string {
   if (timings.length === 0) return '—';
-  const avg = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
-  const ecc = avg(timings.map((t) => t.eccentricMs)) / 1000;
-  const pause = avg(timings.map((t) => t.pauseMs)) / 1000;
-  const conc = avg(timings.map((t) => t.concentricMs)) / 1000;
-  const fmt = (n: number) => n.toFixed(0);
-  return `${fmt(ecc)}·${fmt(pause)}·${fmt(conc)}`;
+  let eccSum = 0, pauseSum = 0, concSum = 0;
+  for (const t of timings) {
+    eccSum  += t.eccentricMs;
+    pauseSum += t.pauseMs;
+    concSum  += t.concentricMs;
+  }
+  const n = timings.length;
+  const fmt = (ms: number) => (ms / n / 1000).toFixed(0);
+  return `${fmt(eccSum)}·${fmt(pauseSum)}·${fmt(concSum)}`;
 }

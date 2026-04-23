@@ -11,13 +11,14 @@ const SEVERITY_COLORS: Record<ViolationBreakdown['severity'], string> = {
 
 interface Props {
   item: ViolationBreakdown;
+  isLast?: boolean;
 }
 
-export function ViolationRow({ item }: Props) {
+export function ViolationRow({ item, isLast = false }: Props) {
   const pillColor = SEVERITY_COLORS[item.severity];
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, isLast && styles.rowLast]}>
       <View style={[styles.pill, { backgroundColor: pillColor }]} />
       <View style={styles.body}>
         <Text style={styles.name}>{item.displayName}</Text>
@@ -37,6 +38,9 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: 'rgba(255,255,255,0.07)',
+  },
+  rowLast: {
+    borderBottomWidth: 0,
   },
   pill: {
     width: 6,

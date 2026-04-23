@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -27,14 +27,25 @@ export function PostSetScreen({ summary, onClose, onNextSet }: Props) {
   const insets = useSafeAreaInsets();
   const [tip, setTip] = useState<string | null>(null);
 
-  const breakdown = computeViolationBreakdown(summary.allViolations, summary.repCount);
+  const breakdown = useMemo(
+    () => computeViolationBreakdown(summary.allViolations, summary.repCount),
+    [summary.allViolations, summary.repCount],
+  );
+
+  const tempoStr = useMemo(() => formatTempo(summary.repTimings), [summary.repTimings]);
+
+  // Pin values into refs so the async effect closure is stable
+  const breakdownRef = useRef(breakdown);
+  const scoreRef = useRef(summary.formScore);
 
   useEffect(() => {
-    fetchImprovementTip(breakdown, summary.formScore).then(setTip).catch(() => setTip(null));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    let cancelled = false;
+    fetchImprovementTip(breakdownRef.current, scoreRef.current)
+      .then((t) => { if (!cancelled) setTip(t); })
+      .catch(() => { if (!cancelled) setTip(null); });
+    return () => { cancelled = true; };
+  }, []); // breakdown and score are stable via refs
 
-  const tempoStr = formatTempo(summary.repTimings);
   const depthStr = summary.avgDepthDeg !== null
     ? `${Math.round(summary.avgDepthDeg)}°`
     : '—';
@@ -49,7 +60,7 @@ export function PostSetScreen({ summary, onClose, onNextSet }: Props) {
     summary.exerciseLabel.toUpperCase(),
     summary.weightLbs !== null ? `${summary.weightLbs} LB` : null,
   ]
-    .filter(Boolean)
+    .filter((x): x is string => x !== null)
     .join(' · ');
 
   return (
@@ -102,23 +113,27 @@ export function PostSetScreen({ summary, onClose, onNextSet }: Props) {
           />
         </View>
 
-        {/* Breakdown */}
+        {/* Violation breakdown */}
         {breakdown.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionLabel}>BREAKDOWN</Text>
             <View style={styles.breakdownCard}>
-              {breakdown.map((item) => (
-                <ViolationRow key={item.kind} item={item} />
+              {breakdown.map((item, idx) => (
+                <ViolationRow
+                  key={item.kind}
+                  item={item}
+                  isLast={idx === breakdown.length - 1}
+                />
               ))}
             </View>
           </View>
         )}
 
-        {/* Key improvement (always shown) */}
+        {/* AI improvement tip */}
         <KeyImprovementCard tip={tip} />
       </ScrollView>
 
-      {/* Bottom actions */}
+      {/* Bottom action */}
       <View style={[styles.actions, { paddingBottom: insets.bottom + 12 }]}>
         <TouchableOpacity style={styles.nextSetBtn} onPress={onNextSet} activeOpacity={0.85}>
           <Text style={styles.nextSetLabel}>NEXT SET</Text>

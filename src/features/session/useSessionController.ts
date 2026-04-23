@@ -43,6 +43,9 @@ const EXERCISE_LABELS: Record<string, string> = {
   bench: 'Bench Press',
 };
 
+// Pre-computed lookup to avoid linear search per frame
+const SQUAT_RULES_BY_KIND = new Map(squatConfig.rules.map((r) => [r.kind, r]));
+
 interface PhaseTimestamps {
   descendStart: number | null;
   bottomStart: number | null;
@@ -85,7 +88,7 @@ export function useSessionController(
   const voiceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cueIdRef = useRef(0);
 
-  // Refs for values needed at stop() time (avoids stale closures)
+  // Stable refs for values read inside stop() — avoids stale closures
   const formScoreRef = useRef(100);
   const repCountRef = useRef(0);
 
@@ -100,28 +103,33 @@ export function useSessionController(
   const repTimingsRef = useRef<RepTiming[]>([]);
   const depthReadingsRef = useRef<number[]>([]);
 
+  // Store onSetComplete in a ref so stop()'s useCallback deps don't include it
+  const onSetCompleteRef = useRef(onSetComplete);
+  useEffect(() => { onSetCompleteRef.current = onSetComplete; }, [onSetComplete]);
+
   useEffect(() => {
     setPoseLocked(poseFrame !== null);
   }, [poseFrame]);
 
-  // Always-on: skeleton violation preview before recording
+  // Single effect for both skeleton preview and recording analysis.
+  // calculateJointAngles + analyzeSquat are called ONCE per frame regardless
+  // of recording state — previously they were called twice during recording.
   useEffect(() => {
     if (!poseFrame) {
       setSkeletonViolations([]);
       return;
     }
+
     const angles = calculateJointAngles(poseFrame);
     if (!angles) return;
+
     const previewRepState = repMachineRef.current.getState();
-    const preview = analyzeSquat(angles, previewRepState, squatConfig, poseFrame.timestampMs);
-    setSkeletonViolations(preview);
-  }, [poseFrame]);
+    const previewViolations = analyzeSquat(angles, previewRepState, squatConfig, poseFrame.timestampMs);
+    setSkeletonViolations(previewViolations);
 
-  useEffect(() => {
-    if (!isRecording || !poseFrame) return;
+    if (!isRecording) return;
 
-    const angles = calculateJointAngles(poseFrame);
-    if (!angles) return;
+    // --- Recording path (reuses angles + previewRepState from above) ---
 
     const newRepState = repMachineRef.current.update(angles);
     const newViolations = analyzeSquat(angles, newRepState, squatConfig, poseFrame.timestampMs);
@@ -129,7 +137,7 @@ export function useSessionController(
     setRepState(newRepState);
     setViolations(newViolations);
 
-    // Track phase transitions for tempo + avg depth
+    // Phase transition tracking: tempo + avg depth
     const ts = poseFrame.timestampMs;
     const prevPhase = prevPhaseRef.current;
     const newPhase = newRepState.phase;
@@ -167,12 +175,9 @@ export function useSessionController(
 
     // Layer 1: instant pre-cached voice cues
     if (newViolations.length > 0) {
-      allViolationsRef.current.push(...newViolations);
+      for (const v of newViolations) allViolationsRef.current.push(v);
 
-      const spoke = voiceDispatcherRef.current.dispatch(
-        newViolations,
-        poseFrame.timestampMs,
-      );
+      const spoke = voiceDispatcherRef.current.dispatch(newViolations, poseFrame.timestampMs);
 
       if (spoke) {
         setIsVoiceActive(true);
@@ -180,42 +185,35 @@ export function useSessionController(
         voiceTimeoutRef.current = setTimeout(() => setIsVoiceActive(false), 1500);
       }
 
-      const newCues: ActiveCue[] = newViolations.map((v) => {
-        const rule = squatConfig.rules.find((r) => r.kind === v.kind);
-        return {
-          id: String(++cueIdRef.current),
-          kind: v.kind,
-          text: rule?.cue ?? v.kind,
-        };
-      });
+      const newCues: ActiveCue[] = newViolations.map((v) => ({
+        id: String(++cueIdRef.current),
+        kind: v.kind,
+        text: SQUAT_RULES_BY_KIND.get(v.kind)?.cue ?? v.kind,
+      }));
 
       setActiveCues((prev) => [...newCues, ...prev].slice(0, 2));
     }
 
-    // Layer 2: form score + AI coaching
-    if (newRepState.currentRep > 0) {
-      const score = calculateFormScore(
-        allViolationsRef.current,
-        newRepState.currentRep,
-      );
+    // Layer 2: form score — recalculate only on rep completion or tier change
+    // (not on every frame) to keep O(n) work proportional to rep count, not fps
+    if (newRepState.currentRep > 0 && repCompleted) {
+      const score = calculateFormScore(allViolationsRef.current, newRepState.currentRep);
       setFormScore(score);
       formScoreRef.current = score;
 
       const newTier = toScoreTier(score);
       const tierChanged = newTier !== prevTierRef.current;
 
-      if (repCompleted || tierChanged) {
-        const snapshot = buildCoachingSnapshot(
-          newViolations,
-          score,
-          newRepState,
-          prevScoreRef.current,
-        );
-        voiceAgentRef.current.observe(snapshot);
-      }
+      const snapshot = buildCoachingSnapshot(
+        newViolations,
+        score,
+        newRepState,
+        prevScoreRef.current,
+      );
+      voiceAgentRef.current.observe(snapshot);
 
+      if (tierChanged) prevTierRef.current = newTier;
       prevScoreRef.current = score;
-      prevTierRef.current = newTier;
     }
   }, [poseFrame, isRecording]);
 
@@ -276,10 +274,10 @@ export function useSessionController(
       headline: scoreHeadline(formScoreRef.current),
     };
 
-    onSetComplete?.(summary);
+    onSetCompleteRef.current?.(summary);
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => null);
-  }, [exerciseId, setNumber, weightLbs, onSetComplete]);
+  }, [exerciseId, setNumber, weightLbs]);
 
   const dismissCue = useCallback((id: string) => {
     setActiveCues((prev) => prev.filter((c) => c.id !== id));
